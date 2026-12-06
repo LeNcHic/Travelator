@@ -30,6 +30,8 @@ export function tripKey(input: TripInput): string {
       minStops: journey.minStops,
       maxStops: journey.maxStops,
       requiredPlaces: [...journey.requiredPlaces].sort(),
+      ...(journey.placeWishes?.length ? { placeWishes: journey.placeWishes.map(wish =>
+        [wish.label, wish.optional, wish.placeIds]) } : {}),
     } } : {}),
   });
 }

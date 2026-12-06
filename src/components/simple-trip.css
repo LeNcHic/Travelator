@@ -122,3 +122,9 @@
 #travelator-screens .trip-wishes dl > div { display: flex; flex-wrap: wrap; gap: 8px; }
 #travelator-screens .trip-wishes dt { color: var(--tv-muted); }
 #travelator-screens .trip-wishes dd { margin: 0; font-weight: 600; }
+#travelator-screens .trip-wish-places { display: grid; gap: 8px; padding: 0; list-style: none; }
+#travelator-screens .trip-wish-places > li { padding: 12px; border: 1px solid var(--tv-line); border-radius: 8px; }
+#travelator-screens .trip-wish-places > li > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+#travelator-screens .trip-wish-places ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+#travelator-screens .trip-wish-places small, #travelator-screens .trip-wish-places span { color: var(--tv-muted); }
+#travelator-screens .trip-wish-places button { margin-top: 8px; }

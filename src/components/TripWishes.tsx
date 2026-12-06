@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { maxWishLength, type TripWishes as Wishes } from "../../shared/trip-wishes";
 import { cities } from "../data/catalog";
-import { applyTripWishes } from "../lib/automatic-preferences";
+import { attractionById } from "../data/attractions";
+import { applyTripWishes, automaticPreferences } from "../lib/automatic-preferences";
 import { daysText, money } from "../lib/format";
 import { mandatoryCities } from "../lib/journey";
 import type { TripInput } from "../types";
@@ -38,6 +39,7 @@ export default function TripWishes({ input, onApply }: { input: TripInput; onApp
 
   const proposed = wishes ? applyTripWishes(input, wishes) : null;
   const tooMany = proposed && mandatoryCities(proposed).length > 5;
+  const placeWishes = wishes ? wishes.placeWishes ?? [] : input.journey?.placeWishes ?? [];
   const fields = wishes && proposed ? [
     wishes.days && ["Срок", daysText(wishes.days)],
     wishes.pace && ["Темп", paceLabels[wishes.pace]],
@@ -52,22 +54,36 @@ export default function TripWishes({ input, onApply }: { input: TripInput; onApp
     <div className="simple-extra-body">
       <label htmlFor="trip-wishes-text">Каким вы представляете путешествие?</label>
       <textarea id="trip-wishes-text" value={text} maxLength={maxWishLength} rows={3}
-        placeholder="Хочу на неделю к морю в Санью, в спокойном темпе. На жильё и переезды до 6000 юаней."
+        placeholder="Хочу увидеть Великую стену, мегаполис и природу. Если по пути можно посмотреть на панд, добавьте их."
         onChange={event => {
           pending.current?.abort(); setLoading(false); setWishes(null); setMessage(""); setText(event.target.value);
         }} />
-      <p>По кнопке текст отправится в YandexGPT. Вы сможете проверить параметры до применения.</p>
+      <p>YandexGPT предложит места из каталога. Travelator свяжет подходящие города с учётом срока, бюджета и транспорта.</p>
       <button type="button" className="tv-button" disabled={!text.trim() || loading} onClick={parse}>
         {loading ? "Разбираем пожелания…" : "Разобрать пожелания"}
       </button>
       <div aria-live="polite">
         {message && <p>{message}</p>}
+        {placeWishes.length > 0 && <ul className="trip-wish-places" aria-label="Места для подбора маршрута">{placeWishes.map((wish, index) => (
+          <li key={index}>
+            <div><strong>{wish.label}</strong><small>{wish.optional ? "Если по пути" : "Одно из этих мест"}</small></div>
+            <ul>{wish.placeIds.map(id => {
+              const place = attractionById(id)!;
+              return <li key={id}>{place.name} <span>· {cities[place.city].name}</span></li>;
+            })}</ul>
+            {!wishes && <button type="button" className="tv-button tv-secondary" onClick={() => {
+              if (!input.journey) return;
+              onApply(automaticPreferences({ ...input, journey: { ...input.journey, placeWishes: placeWishes.filter((_, i) => i !== index) } }));
+              setMessage("");
+            }}>Убрать «{wish.label}»</button>}
+          </li>
+        ))}</ul>}
         {wishes && <>
           {fields.length > 0 ? <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-            : <p>Не удалось выделить параметры формы. Уточните срок, интересы или темп.</p>}
+            : !placeWishes.length && <p>Не удалось выделить пожелания для подбора. Попробуйте назвать места или описать, что хотите увидеть.</p>}
           {wishes.unsupported && wishes.unsupported.length > 0 && <p>За пределами подбора · {wishes.unsupported.join(" · ")}</p>}
           {tooMany && <p>С учётом выбранных мест получается больше пяти городов. Уберите лишние города или измените текст.</p>}
-          {fields.length > 0 && <button type="button" className="tv-button tv-primary" disabled={Boolean(tooMany)}
+          {(fields.length > 0 || placeWishes.length > 0) && <button type="button" className="tv-button tv-primary" disabled={Boolean(tooMany)}
             onClick={() => {
               if (!proposed || tooMany) return;
               onApply(proposed); setWishes(null); setMessage("Пожелания внесены в форму. Можно подбирать маршрут.");

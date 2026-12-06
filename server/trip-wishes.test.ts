@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createWishParser } from "./trip-wishes";
 import { applyTripWishes, automaticPreferences } from "../src/lib/automatic-preferences";
-import { defaultInput, generateRoutes } from "../src/lib/planner";
+import { defaultInput, generateRoutes, totals } from "../src/lib/planner";
+import { assignVisit } from "../src/lib/city-planner";
+import { isPlan, parseSaved } from "../src/lib/storage";
+import { wishCoverage } from "../src/lib/wish-places";
+import { tripKey } from "../shared/trip-key";
 
 const settings = { YANDEX_GPT_API_KEY: "test-only", YANDEX_FOLDER_ID: "test-folder" };
 const signal = new AbortController().signal;
@@ -46,6 +50,56 @@ test("partial wishes preserve exact dates, manual places and existing city selec
   assert.ok(!("unsupported" in next));
 });
 
+test("the trip graph chooses among concrete matches and keeps a panda-only city off the route", async () => {
+  const placeWishes = [
+    { label: "Великая стена", placeIds: ["bei-wall", "qhd-pass"], optional: false },
+    { label: "Мегаполис", placeIds: ["sha-tower", "sha-bund"], optional: false },
+    { label: "Природа", placeIds: ["han-westlake", "zjj-yuanjiajie"], optional: false },
+    { label: "Панды по пути", placeIds: ["che-pandas"], optional: true },
+  ];
+  const parse = createWishParser(settings, async (_url, init) => {
+    const request = JSON.parse(String(init?.body));
+    for (const { placeIds } of placeWishes) {
+      for (const id of placeIds) assert.ok(request.messages[0].text.includes(id));
+    }
+    return Response.json(alternative(JSON.stringify({ placeWishes, interests: ["city", "nature"] })));
+  });
+  const before = automaticPreferences({ ...defaultInput(), days: 10, startDate: "2027-03-15" });
+  const wishes = await parse({ text: "Хочу увидеть Великую стену, мегаполис и природу. Панд только если по пути." }, signal);
+  const input = applyTripWishes(before, wishes);
+  assert.notEqual(tripKey(input), tripKey(applyTripWishes(before, { interests: wishes.interests })));
+  const result = generateRoutes(input);
+  assert.ok(result.plans.length, result.errors.join());
+  for (const plan of result.plans) {
+    const matches = wishCoverage(plan, input);
+    assert.ok(matches.filter(match => !match.wish.optional).every(match => match.place));
+    assert.equal(matches.find(match => match.wish.optional)?.place, undefined);
+    assert.ok(!plan.cities.includes("che"));
+    assert.ok(!plan.cities.includes("san"));
+    assert.ok(totals(plan, input).total <= input.budget);
+    assert.ok(isPlan(plan, input));
+    const wall = matches[0].place!;
+    const wallCity = plan.cities.find(city => plan.visits?.[city]?.flat().includes(wall))!;
+    assert.equal(assignVisit(plan, input, wallCity, wall, null), null);
+    assert.deepEqual(parseSaved(JSON.stringify([{ id: "wish-trip", savedAt: "2026-12-06T15:00:00Z", input, plan }]))[0]?.input, input);
+  }
+});
+
+test("a panda visit is scheduled when the trip already stops in Chengdu", () => {
+  const input = applyTripWishes({ ...defaultInput(), days: 7 }, {
+    required: ["che"],
+    interests: ["city", "nature"],
+    placeWishes: [
+      { label: "Чайная и парк", placeIds: ["che-people"], optional: false },
+      { label: "Панды по пути", placeIds: ["che-pandas"], optional: true },
+    ],
+  });
+  const result = generateRoutes(input);
+  assert.ok(result.plans.length, result.errors.join());
+  assert.deepEqual(result.plans[0].cities, ["che"]);
+  assert.deepEqual(wishCoverage(result.plans[0], input).map(match => match.place), ["che-people", "che-pandas"]);
+});
+
 test("invalid input and missing credentials are handled before contacting the provider", async () => {
   const parse = createWishParser({}, async () => assert.fail("unexpected network request"));
   for (const body of [{ text: " " }, { text: "а".repeat(801) }, {}]) {
@@ -57,7 +111,9 @@ test("invalid input and missing credentials are handled before contacting the pr
 test("incomplete or invalid output never becomes a form update", async () => {
   for (const reply of [alternative("broken"), alternative('{"days":50}'), alternative('{"required":["unknown"]}'),
     alternative('{"pace":["slow"]}'), alternative('{"budget":"5000"}'), alternative('{"interests":["sea","sea"]}'),
-    alternative('{"required":["san","san"]}'), alternative('{"startDate":"2027-01-01"}'), alternative('{"days":7}', "ALTERNATIVE_STATUS_TRUNCATED_FINAL")]) {
+    alternative('{"required":["san","san"]}'), alternative('{"startDate":"2027-01-01"}'),
+    alternative('{"placeWishes":[{"label":"Место","placeIds":["invented-place"],"optional":false}]}'),
+    alternative('{"days":7}', "ALTERNATIVE_STATUS_TRUNCATED_FINAL")]) {
     const parse = createWishParser(settings, async () => Response.json({ result: reply }));
     await assert.rejects(parse(requestBody, signal), { code: "INVALID_WISHES_REPLY" });
   }

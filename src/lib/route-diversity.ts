@@ -10,6 +10,7 @@ export interface RankedCandidate {
   stayPenalty: number;
   eventBonus?: number;
   weatherPenalty?: number;
+  wishBonus?: number;
 }
 
 /** Reversing a route or changing a ticket does not create another destination idea. */
@@ -34,7 +35,7 @@ export function selectDiverseRoutes(candidates: RankedCandidate[], input: TripIn
     const fit = 1 - candidate.fit / 100;
     const weights = goal === "balance" ? algorithmSettings.weights : algorithmSettings.objectives[goal];
     const relevance = weights.cost * cost + weights.time * time + weights.experiences * fit;
-    return relevance - (candidate.eventBonus ?? 0) + (candidate.weatherPenalty ?? 0);
+    return relevance - (candidate.eventBonus ?? 0) + (candidate.weatherPenalty ?? 0) - (candidate.wishBonus ?? 0);
   };
   const chosen: { candidate: RankedCandidate; goal: TripPriority }[] = [{ candidate: primary, goal: input.priority }];
   for (const goal of (["value", "fast", "balance"] as const).filter(goal => goal !== input.priority)) {

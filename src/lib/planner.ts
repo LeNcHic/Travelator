@@ -23,6 +23,8 @@ import { chinaStartDate, experienceAllocation, journeyErrors, journeySequences, 
 import { stayPenalty } from "./route-quality";
 import { balanceScoreWeights, routeFit } from "./destination-fit";
 import { selectDiverseRoutes } from "./route-diversity";
+import { reconcileCityPlans, wishVisitSeeds } from "./city-planner";
+import { wishCoverage } from "./wish-places";
 import { availableTripDays, calendarTransferGap, internationalDays, isAutomaticTrip, hasExactDates } from "./trip-timing";
 
 export function defaultInput(): TripInput {
@@ -296,12 +298,18 @@ export function generateRoutes(input: TripInput, events: VerifiedEvent[] = [], w
 }
 
 export function rankRoutePlans(plans: RoutePlan[], input: TripInput, events: VerifiedEvent[] = [], weather: WeatherDay[] = []): { plans: RoutePlan[]; errors: string[] } {
-  type Candidate = { plan: RoutePlan; cost: number; minutes: number; key: string };
-  const candidates: Candidate[] = plans.map(plan => {
+  type Candidate = { plan: RoutePlan; cost: number; minutes: number; key: string; wishBonus: number };
+  const candidates: Candidate[] = plans.flatMap(plan => {
+    const seeds = wishVisitSeeds(plan, input);
+    if (seeds === null) return [];
+    const matches = seeds ? wishCoverage({ ...plan, visits: seeds }, input).filter(match => match.wish.optional) : [];
+    const wishBonus = .04 * matches.filter(match => match.place).length / Math.max(1, matches.length);
     const t = totals(plan, input);
-    return { plan, cost: t.total, minutes: t.minutes, key: routeSignature(plan) };
+    return [{ plan, cost: t.total, minutes: t.minutes, key: routeSignature(plan), wishBonus }];
   });
-  if (!candidates.length) return { plans: [], errors: ["Полные маршруты не найдены. Измените даты или остановки."] };
+  if (!candidates.length) return { plans: [], errors: [plans.length && input.journey?.placeWishes?.some(wish => !wish.optional)
+    ? "Города можно связать, но обязательные посещения не помещаются в план по дням. Добавьте дни, измените темп или исключите часть пожеланий."
+    : "Полные маршруты не найдены. Измените даты или остановки."] };
   const inBudget = candidates.filter((c) => c.cost <= input.budget);
   if (!inBudget.length) {
     const cheapest = Math.min(...candidates.map((c) => c.cost));
@@ -356,7 +364,7 @@ export function rankRoutePlans(plans: RoutePlan[], input: TripInput, events: Ver
     // Stable reference scales keep irrelevant expensive/slow outliers from changing the compromise.
     const score = (candidate: Candidate) => balanceScoreWeights.cost * (candidate.cost - cheap.cost) / Math.max(1, cheap.cost)
       + balanceScoreWeights.time * (candidate.minutes - fast.minutes) / Math.max(120, fast.minutes)
-      + balanceScoreWeights.experiences * (1 - fit(candidate) / 100) - eventBonus(candidate.plan) + environment(candidate.plan).penalty;
+      + balanceScoreWeights.experiences * (1 - fit(candidate) / 100) - candidate.wishBonus - eventBonus(candidate.plan) + environment(candidate.plan).penalty;
     balanced = [...affordable].sort((a, b) => score(a) - score(b) || byCost(a, b))[0];
   }
   const winners: Record<TripPriority, Candidate> = {
@@ -372,7 +380,8 @@ export function rankRoutePlans(plans: RoutePlan[], input: TripInput, events: Ver
         candidate.plan.days.reduce((sum, count) => sum + count, 0), candidate.plan.days)).total);
       return { ...candidate, fit: fitCache.get(key)!, stayPenalty: stayPenalty(candidate.plan, input), eventBonus: eventBonus(candidate.plan), weatherPenalty: environment(candidate.plan).penalty };
     });
-    return { plans: selectDiverseRoutes(scored, input, scored.find(candidate => candidate.key === winners[input.priority].key)!), errors: [] };
+    const options = selectDiverseRoutes(scored, input, scored.find(candidate => candidate.key === winners[input.priority].key)!);
+    return { plans: input.journey?.placeWishes?.length ? options.map(plan => reconcileCityPlans(plan, input)) : options, errors: [] };
   }
   const order: TripPriority[] = [
     input.priority,
@@ -584,7 +593,7 @@ export function reconcileTrainSchedule(
       }
     }
     const difference = rows.at(-1)!.last + 1 + internationalDays(input) - input.days;
-    if (!difference && !removed) return next;
+    if (!difference && !removed) return wishVisitSeeds(next, input) === null ? null : next;
     if (input.journey) {
       if (difference < 0) days[anchor + 1] -= difference;
       for (let n = 0; n < difference; n++) {
