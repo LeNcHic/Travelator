@@ -65,6 +65,9 @@ export function createWishParser(env: Record<string, string | undefined>, reques
           messages: [{ role: "system", text: systemPrompt }, { role: "user", text: text.trim() }] }),
       });
       if (!response.ok) {
+        console.warn("YandexGPT completion returned HTTP %d", response.status);
+        if (response.status === 401 || response.status === 403)
+          throw new HotelApiError(502, "YAGPT_ACCESS_DENIED", "YandexGPT отклонил доступ. Проверьте API-ключ, права сервисного аккаунта и платёжный аккаунт.");
         if (response.status === 429) throw new HotelApiError(429, "YAGPT_RATE_LIMIT", "Лимит YandexGPT исчерпан. Попробуйте позже.");
         throw new HotelApiError(502, "YAGPT_UNAVAILABLE", "YandexGPT сейчас недоступен. Заполните поля вручную или повторите позже.");
       }

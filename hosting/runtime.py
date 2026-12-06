@@ -107,4 +107,8 @@ async def forward(request: Request, client: httpx.AsyncClient):
     # Gzip buffering delays small NDJSON progress messages until the search finishes.
     if result.headers.get("content-type", "").startswith("application/x-ndjson"):
         response_headers["content-encoding"] = "identity"
-    return StreamingResponse(chunks(), status_code=result.status_code, headers=response_headers)
+    # Community Cloud replaces upstream 5xx bodies. Preserve dependency errors for the form.
+    status = result.status_code
+    if path == "/api/trip/wishes" and status in (502, 503, 504):
+        status = 424
+    return StreamingResponse(chunks(), status_code=status, headers=response_headers)

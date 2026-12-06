@@ -64,7 +64,7 @@ test("incomplete or invalid output never becomes a form update", async () => {
 });
 
 test("provider failures return safe, retryable errors", async () => {
-  for (const [status, code] of [[429, "YAGPT_RATE_LIMIT"], [403, "YAGPT_UNAVAILABLE"]] as const) {
+  for (const [status, code] of [[429, "YAGPT_RATE_LIMIT"], [403, "YAGPT_ACCESS_DENIED"], [500, "YAGPT_UNAVAILABLE"]] as const) {
     const parse = createWishParser(settings, async () => new Response("private diagnostic", { status }));
     await assert.rejects(parse(requestBody, signal), { code, message: /^(?!.*private)/ });
   }
