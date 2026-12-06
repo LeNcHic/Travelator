@@ -642,7 +642,8 @@ export const destinationSeeds = [
     "interest": "city",
     "experiences": [
       "city",
-      "nature"
+      "nature",
+      "sea"
     ],
     "point": [
       114.06,

@@ -9,7 +9,8 @@ export const additionalCities = Object.fromEntries(destinationSeeds.map(base => 
 export const additionalPlaces: Attraction[] = destinationSeeds.flatMap(base => base.places.map(place => ({ ...place, city: base.id, point: [...place.point] as [number, number] })));
 export const additionalProfiles = Object.fromEntries(destinationSeeds.map(base => [base.id, { min: base.stay[0], max: base.stay[1] }])) as Record<ExpansionCityId, { min: number; max: number }>;
 export const additionalScores = Object.fromEntries(destinationSeeds.map(base => [base.id, {
-  experiences: { city: base.interest === "city" ? 4 : 2.5, nature: base.interest === "nature" ? 4.2 : 2, sea: base.interest === "sea" ? 4 : 0 },
+  experiences: { city: base.interest === "city" ? 4 : 2.5, nature: base.interest === "nature" ? 4.2 : 2,
+    sea: base.interest === "sea" ? 4 : base.experiences.some(kind => kind === "sea") ? 2.5 : 0 },
   appeal: 4, reason: base.places.slice(0, 3).map(place => place.name).join(", "),
 }])) as Record<ExpansionCityId, { experiences: Record<Interest, number>; appeal: number; reason: string }>;
 export const additionalHotelNames = Object.fromEntries(destinationSeeds.map(base => [base.id, [base.en + " Stay", base.en + " Garden", base.en + " Retreat"]])) as Record<ExpansionCityId, [string, string, string]>;

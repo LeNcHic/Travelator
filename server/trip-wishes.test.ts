@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createWishParser as wishParser } from "./trip-wishes";
 import { createYandexCompletion } from "./yandex-gpt";
-import { applyTripWishes, automaticPreferences } from "../src/lib/automatic-preferences";
-import { defaultInput, generateRoutes, totals } from "../src/lib/planner";
-import { assignVisit } from "../src/lib/city-planner";
+import { applyTripWishes, automaticPreferences, newTripInput, toggleAutomaticPlace } from "../src/lib/automatic-preferences";
+import { defaultInput, generateRoutes, schedule, totals } from "../src/lib/planner";
+import { assignVisit, cityDays, reconcileCityPlans } from "../src/lib/city-planner";
 import { isPlan, parseSaved } from "../src/lib/storage";
 import { wishCoverage } from "../src/lib/wish-places";
 import { tripKey } from "../shared/trip-key";
@@ -100,6 +100,43 @@ test("a panda visit is scheduled when the trip already stops in Chengdu", () => 
   assert.ok(result.plans.length, result.errors.join());
   assert.deepEqual(result.plans[0].cities, ["che"]);
   assert.deepEqual(wishCoverage(result.plans[0], input).map(match => match.place), ["che-people", "che-pandas"]);
+});
+
+test("a 21-day beach trip to Shenzhen includes Dameisha without requiring a transfer", () => {
+  for (const interests of [["sea"], ["city", "nature", "sea"]] as const) {
+    const input = applyTripWishes(newTripInput(), {
+      days: 21, interests: [...interests], required: ["she"], transport: "train",
+      placeWishes: [{ label: "Пляжный отдых в Шэньчжэне", placeIds: ["she-dameisha"], optional: false }],
+    });
+    const result = generateRoutes(input);
+    assert.ok(result.plans.length, result.errors.join());
+    const plan = result.plans[0];
+    assert.deepEqual(plan.cities, ["she"]);
+    assert.equal(totals(plan, input).tripDays, 21);
+    assert.ok(totals(plan, input).total <= input.budget);
+    assert.equal(wishCoverage(plan, input)[0].place, "she-dameisha");
+    assert.ok(isPlan(plan, input));
+  }
+  const manual = toggleAutomaticPlace(automaticPreferences(newTripInput(), { days: 21, interests: ["sea"] }), "she-dameisha", "she", true);
+  const plan = generateRoutes(manual).plans[0];
+  assert.ok(plan?.cities.includes("she"));
+  assert.ok(cityDays(reconcileCityPlans(plan, manual), manual, "she").flat().includes("she-dameisha"));
+  assert.equal(totals(plan, manual).tripDays, 21);
+});
+
+test("a broader interest can add a connected stop while keeping the specified visit", () => {
+  const input = applyTripWishes(newTripInput(), {
+    days: 10, interests: ["city", "nature"], required: ["sha"], transport: "train",
+    placeWishes: [{ label: "Шанхайская башня", placeIds: ["sha-tower"], optional: false }],
+  });
+  const result = generateRoutes(input);
+  assert.ok(result.plans.length, result.errors.join());
+  for (const plan of result.plans) {
+    assert.ok(plan.cities.length > 1);
+    assert.equal(wishCoverage(plan, input)[0].place, "sha-tower");
+    assert.ok(schedule(plan, input).every(row => !row.ticket || row.ticket.mode === "train" && row.ticket.minutes <= 120));
+    assert.ok(isPlan(plan, input));
+  }
 });
 
 test("invalid input and missing credentials are handled before contacting the provider", async () => {
