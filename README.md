@@ -1,16 +1,20 @@
 # Travelator
 
+**[Открыть Travelator в браузере](https://travelator.streamlit.app/)**
+
 Веб-приложение для персональных маршрутов по Китаю на React, TypeScript и Vite. Выберите срок, интересы и темп поездки, сравните до трёх маршрутов и откройте план по дням. В каталоге 40 баз проживания и 207 мест.
 
 [Публикация в Streamlit](#публикация-в-streamlit-community-cloud) · [Пять проверенных поездок](evaluation/README.md) · [YandexGPT](#пожелания-своими-словами) · [Схема MCP](#как-приложение-вызывает-mcp) · [Быстрый запуск](#быстрый-запуск) · [Токен FlyAI](#токен-flyai) · [Презентация](#презентация) · [Команды](#команды) · [Частые проблемы](#частые-проблемы)
 
 ## Публикация в Streamlit Community Cloud
 
-В [панели Streamlit](https://share.streamlit.io/) выберите **Create app → Yup, I have an app**. Заполните поля:
+6 декабря 2026 года в опубликованном приложении проверили поездку на 10 дней по Китаю. Выбрали города, природу и море, умеренный темп и гибкие даты. Приложение предложило три варианта. В рекомендованном плане оказалось 4 дня в Циньхуандао и 6 в Пекине с переездом на поезде. Оценка проживания и переезда для одного человека составила ¥2 690 по локальному каталогу. В Пекине открылась программа с Запретным городом и парком Цзиншань. Один день остался без назначенных посещений.
+
+Для публикации из форка выберите **Create app → Deploy from repo** в [панели Streamlit](https://share.streamlit.io/).
 
 | Поле | Значение |
 |---|---|
-| Repository | `LeNcHic/Travelator` |
+| Repository | `gkhw87vm99-commits/Travelator` |
 | Branch | `codex/streamlit-cloud` |
 | Main file path | `streamlit_app.py` |
 | Advanced settings → Python version | `3.12` |
@@ -25,7 +29,7 @@ YANDEX_GPT_API_KEY = "ваш ключ сервисного аккаунта"
 YANDEX_FOLDER_ID = "идентификатор каталога"
 ```
 
-После первого запуска откройте выданный адрес `*.streamlit.app`, нажмите **«Подобрать маршрут»**, затем **«Выбрать маршрут»**. Для проверки API откройте на том же домене `/api/hotels/providers`: ответ содержит JSON со списком источников. Для отчёта о хостинге используйте адрес открывшегося приложения. [Инструкция Streamlit по публикации](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) · [Настройка секретов](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management)
+Чтобы повторить проверку, откройте приложение, нажмите **«Подобрать маршрут»**, затем **«Выбрать маршрут»** на карточке. Сервер также отдаёт список источников гостиниц в формате JSON. [Проверить API опубликованного приложения](https://travelator.streamlit.app/~/+/travelator/api/hotels/providers) · [Инструкция Streamlit по публикации](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) · [Настройка секретов](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management)
 
 Чтобы проверить облачный режим локально на macOS или Linux с Python 3.12, выполните из корня:
 
