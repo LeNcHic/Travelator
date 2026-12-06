@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-server/
 *.tsbuildinfo
 .DS_Store
 .env
@@ -9,3 +10,7 @@ dist/
 # Local design notes, implementation journals and screenshots.
 /docs/
 *.log
+
+.streamlit/secrets.toml
+__pycache__/
+.venv/
