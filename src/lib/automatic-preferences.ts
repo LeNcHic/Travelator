@@ -1,3 +1,4 @@
+import type { TripWishes } from "../../shared/trip-wishes";
 import { cities } from "../data/catalog";
 import type { CityId, Interest, TripInput } from "../types";
 import { interests, mandatoryCities, placesFor, toJourneyInput } from "./journey";
@@ -37,4 +38,9 @@ export function toggleAutomaticPlace(input: TripInput, id: string, city: CityId,
     required: isPlace ? base.required : included ? base.required.filter(value => value !== city) : [...base.required, city],
     journey: { ...base.journey!, requiredPlaces: isPlace ? included ? base.journey!.requiredPlaces.filter(value => value !== id) : [...base.journey!.requiredPlaces, id] : base.journey!.requiredPlaces },
   });
+}
+
+export function applyTripWishes(input: TripInput, wishes: TripWishes): TripInput {
+  const { unsupported, required = [], ...fields } = wishes;
+  return automaticPreferences({ ...input, ...fields, required: [...new Set([...input.required, ...required])] });
 }

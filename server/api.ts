@@ -1,3 +1,4 @@
+import { createWishParser } from "./trip-wishes.ts";
 import { generateRoutes } from "../src/lib/planner.ts";
 import { createOfficialEventSearch } from "./events.ts";
 import { createWeatherSearch } from "./weather.ts";
@@ -13,6 +14,7 @@ import { createRailgoSearch } from "./railgo.ts";
 import { createRailgoRouteSearch, validateRailgoTrip } from "./railgo-routes.ts";
 
 const LIMIT = 4096;
+const postRoutes = new Set(["/api/trip/wishes", "/api/weather/search", "/api/hotels/search", "/api/flyai/search", "/api/flyai/routes", "/api/railgo/search", "/api/flights/search", "/api/events/search", "/api/routes/search"]);
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
   if (!req.headers["content-type"]?.startsWith("application/json")) {
@@ -40,6 +42,7 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 }
 
 export function createHotelApi(env: Record<string, string | undefined> = {}) {
+  const parseWishes = createWishParser(env);
   const providers = createHotelProviders(env);
   const flyaiSearch = createFlyaiSearch(undefined, undefined, env.FLYAI_API_KEY);
   const liveRoutes = createLiveRouteSearch(flyaiSearch);
@@ -59,17 +62,21 @@ export function createHotelApi(env: Record<string, string | undefined> = {}) {
       if (path === "/api/hotels/providers" && req.method === "GET") {
         return send(200, { providers: Object.values(providers).map(provider => provider.status()) });
       }
-      if (["/api/weather/search", "/api/hotels/search", "/api/flyai/search", "/api/flyai/routes", "/api/railgo/search", "/api/flights/search", "/api/events/search", "/api/routes/search"].includes(path) && req.method === "POST") {
+      if (postRoutes.has(path) && req.method === "POST") {
         const origin = req.headers.origin;
         if (origin && new URL(origin).host !== req.headers.host) {
           throw new HotelApiError(403, "ORIGIN_DENIED", "Запрос разрешён только из приложения.");
         }
         const body = await readJson(req);
-        if (path === "/api/weather/search") {
+        if (path === "/api/weather/search" || path === "/api/trip/wishes") {
           const controller = new AbortController(), disconnect = () => controller.abort();
           res.once("close", disconnect);
-          try { const result = await weatherSearch(body, controller.signal); if (!res.destroyed) return send(200, result); }
-          finally { res.off("close", disconnect); }
+          try {
+            if (res.destroyed) return;
+            const search = path === "/api/trip/wishes" ? parseWishes : weatherSearch;
+            const result = await search(body, controller.signal);
+            if (!res.destroyed) send(200, result);
+          } finally { res.off("close", disconnect); }
           return;
         }
         if (path === "/api/flyai/routes" || path === "/api/routes/search") {
@@ -108,7 +115,7 @@ export function createHotelApi(env: Record<string, string | undefined> = {}) {
         const request = validateSearch(body);
         return send(200, await providers[request.provider].search(request));
       }
-      if (["/api/weather/search", "/api/hotels/providers", "/api/hotels/search", "/api/flyai/search", "/api/flyai/routes", "/api/railgo/search", "/api/flights/search", "/api/events/search", "/api/routes/search"].includes(path)) {
+      if (path === "/api/hotels/providers" || postRoutes.has(path)) {
         res.setHeader("Allow", path.endsWith("providers") ? "GET" : "POST");
         return send(405, { error: { code: "METHOD_NOT_ALLOWED", message: "Метод не поддерживается." } });
       }

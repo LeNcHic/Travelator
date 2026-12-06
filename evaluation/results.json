@@ -1,0 +1,230 @@
+[
+  {
+    "name": "Императорский Китай",
+    "wishes": {
+      "days": 8,
+      "budget": 12000,
+      "interests": [
+        "city"
+      ],
+      "required": [
+        "bei",
+        "xan",
+        "sha"
+      ],
+      "transport": "mixed",
+      "pace": "active"
+    },
+    "options": 1,
+    "errors": [],
+    "stops": [
+      {
+        "city": "Сиань",
+        "days": 3,
+        "visitsByDay": [
+          1,
+          2,
+          2
+        ]
+      },
+      {
+        "city": "Пекин",
+        "days": 3,
+        "visitsByDay": [
+          2,
+          2,
+          2
+        ]
+      },
+      {
+        "city": "Шанхай",
+        "days": 2,
+        "visitsByDay": [
+          3,
+          2
+        ]
+      }
+    ],
+    "transfers": [
+      {
+        "from": "Сиань",
+        "to": "Пекин",
+        "mode": "air",
+        "minutes": 140
+      },
+      {
+        "from": "Пекин",
+        "to": "Шанхай",
+        "mode": "air",
+        "minutes": 160
+      }
+    ],
+    "estimatedYuan": 3440
+  },
+  {
+    "name": "Сады Цзяннани",
+    "wishes": {
+      "days": 5,
+      "budget": 6000,
+      "interests": [
+        "city",
+        "nature"
+      ],
+      "required": [
+        "sha",
+        "han",
+        "suz"
+      ],
+      "transport": "train",
+      "pace": "active"
+    },
+    "options": 1,
+    "errors": [],
+    "stops": [
+      {
+        "city": "Сучжоу",
+        "days": 1,
+        "visitsByDay": [
+          3
+        ]
+      },
+      {
+        "city": "Шанхай",
+        "days": 2,
+        "visitsByDay": [
+          3,
+          2
+        ]
+      },
+      {
+        "city": "Ханчжоу",
+        "days": 2,
+        "visitsByDay": [
+          1,
+          1
+        ]
+      }
+    ],
+    "transfers": [
+      {
+        "from": "Сучжоу",
+        "to": "Шанхай",
+        "mode": "train",
+        "minutes": 30
+      },
+      {
+        "from": "Шанхай",
+        "to": "Ханчжоу",
+        "mode": "train",
+        "minutes": 65
+      }
+    ],
+    "estimatedYuan": 1305
+  },
+  {
+    "name": "Неделя у моря",
+    "wishes": {
+      "days": 7,
+      "budget": 6000,
+      "interests": [
+        "sea"
+      ],
+      "required": [
+        "san"
+      ],
+      "transport": "mixed",
+      "pace": "slow"
+    },
+    "options": 1,
+    "errors": [],
+    "stops": [
+      {
+        "city": "Санья",
+        "days": 7,
+        "visitsByDay": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "transfers": [],
+    "estimatedYuan": 2160
+  },
+  {
+    "name": "Природа без заданных городов",
+    "wishes": {
+      "days": 10,
+      "budget": 5000,
+      "interests": [
+        "nature"
+      ],
+      "required": [],
+      "transport": "mixed",
+      "pace": "balanced"
+    },
+    "options": 3,
+    "errors": [],
+    "stops": [
+      {
+        "city": "Вэйхай",
+        "days": 5,
+        "visitsByDay": [
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "city": "Яньтай",
+        "days": 5,
+        "visitsByDay": [
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "transfers": [
+      {
+        "from": "Вэйхай",
+        "to": "Яньтай",
+        "mode": "train",
+        "minutes": 30
+      }
+    ],
+    "estimatedYuan": 2385
+  },
+  {
+    "name": "Без перелётов",
+    "wishes": {
+      "days": 7,
+      "budget": 8000,
+      "interests": [
+        "city",
+        "sea"
+      ],
+      "required": [
+        "bei",
+        "san"
+      ],
+      "transport": "train",
+      "pace": "balanced"
+    },
+    "options": 0,
+    "errors": [
+      "Для такого сочетания транспорта, числа остановок и дней отдыха не удалось связать подходящие города. Измените одно из этих условий."
+    ],
+    "changes": [
+      "Разрешить самолёты и короткие поезда"
+    ]
+  }
+]

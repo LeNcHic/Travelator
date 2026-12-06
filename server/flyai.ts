@@ -118,6 +118,7 @@ export async function runFlyaiCommand(args: string[], apiKey?: string): Promise<
   const require = createRequire(import.meta.url);
   const cli = join(dirname(require.resolve("@fly-ai/flyai-cli/package.json")), "dist/flyai-bundle.cjs");
   const env = { ...process.env };
+  delete env.YANDEX_GPT_API_KEY;
   delete env.FLYAI_API_KEY;
   delete env.FLYAI_SIGN_SECRET;
   // Ignore SDK debug overrides: never send the key to an alternate endpoint.

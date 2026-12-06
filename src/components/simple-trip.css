@@ -113,3 +113,12 @@
   #travelator-screens .simple-date-grid button { min-height: 35px; }
   #travelator-screens .simple-date-actions .tv-button { font-size: 11px; padding: 12px; }
 }
+
+#travelator-screens .trip-wishes { margin: 0 0 26px; }
+#travelator-screens .trip-wishes label { font-size: 14px; font-weight: 600; }
+#travelator-screens .trip-wishes textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px; resize: vertical; border: 1px solid var(--tv-line); border-radius: 8px; color: var(--tv-ink); background: var(--tv-bg); font: inherit; font-size: 14px; }
+#travelator-screens .trip-wishes p { font-size: 13px; color: var(--tv-muted); }
+#travelator-screens .trip-wishes dl { display: grid; gap: 6px; font-size: 14px; }
+#travelator-screens .trip-wishes dl > div { display: flex; flex-wrap: wrap; gap: 8px; }
+#travelator-screens .trip-wishes dt { color: var(--tv-muted); }
+#travelator-screens .trip-wishes dd { margin: 0; font-weight: 600; }
