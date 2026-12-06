@@ -10,10 +10,10 @@ import {
 } from "lucide-react";
 import { cities, cityIds } from "./data/catalog";
 import { addDays, daysText, displayDate, money } from "./lib/format";
-import { defaultInput, totals } from "./lib/planner";
+import { totals } from "./lib/planner";
 import { searchLiveRoutes } from "./lib/live-route-search";
 import type { LiveRouteProgress, LiveRouteResult } from "../shared/live-routes";
-import { automaticPreferences } from "./lib/automatic-preferences";
+import { newTripInput } from "./lib/automatic-preferences";
 import { hasExactDates } from "./lib/trip-timing";
 import { tripKey } from "../shared/trip-key";
 import type { RouteAdjustment } from "./lib/route-adjustments";
@@ -58,7 +58,7 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<AppSnapshot>(
     () => ({ ...(parseDraft(readStorage(DRAFT_KEY)) ?? {
         version: 1,
-        input: automaticPreferences({ ...defaultInput(), days: 10 }),
+        input: newTripInput(),
         plan: null,
         screen: "discover",
         routeSource: "flyai",
@@ -192,9 +192,9 @@ export default function App() {
     setSnapshot(s => ({ ...s, input: requested, screen: "compare", plan: sameInput ? s.plan : null }));
   }
 
-  function editInput(next: TripInput) {
+  function editInput(next: TripInput, resetPlan = false) {
     // Applying the same dates/preferences must not discard an already edited plan.
-    if (tripKey(next) === tripKey(input)) return;
+    if (!resetPlan && tripKey(next) === tripKey(input)) return;
     liveController.current?.abort();
     setLive({ key: "", status: "idle" });
     setSnapshot((s) => ({ ...s, input: next, plan: null }));

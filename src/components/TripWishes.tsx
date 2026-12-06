@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { maxWishLength, type TripWishes as Wishes } from "../../shared/trip-wishes";
 import { cities } from "../data/catalog";
 import { attractionById } from "../data/attractions";
-import { applyTripWishes, automaticPreferences } from "../lib/automatic-preferences";
+import { applyTripWishes, automaticPreferences, newTripInput } from "../lib/automatic-preferences";
 import { daysText, money } from "../lib/format";
 import { mandatoryCities } from "../lib/journey";
 import type { TripInput } from "../types";
@@ -12,23 +11,29 @@ const interestLabels = { city: "города", nature: "природа", sea: "�
 const paceLabels = { slow: "спокойный", balanced: "умеренный", active: "насыщенный" };
 const transportLabels = { mixed: "короткие поезда и самолёты", train: "только поезда до двух часов", air: "самолёты" };
 
-export default function TripWishes({ input, onApply }: { input: TripInput; onApply: (trip: TripInput) => void }) {
+export default function TripWishes({ input, onApply, onReset }: {
+  input: TripInput; onApply: (trip: TripInput) => void; onReset: (trip: TripInput) => void;
+}) {
   const [text, setText] = useState(""), [loading, setLoading] = useState(false);
-  const [wishes, setWishes] = useState<Wishes | null>(null), [message, setMessage] = useState("");
+  const [preview, setPreview] = useState<{ wishes: Wishes; base: TripInput } | null>(null), [message, setMessage] = useState("");
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
 
   async function parse() {
+    const prompt = text.trim();
+    if (!prompt || loading) return;
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
-    setLoading(true); setWishes(null); setMessage("");
+    const base = newTripInput();
+    onReset(base);
+    setLoading(true); setPreview(null); setMessage("");
     try {
       const response = await fetch("api/trip/wishes", { method: "POST", signal: controller.signal,
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: prompt }) });
       const reply = await response.json();
       if (!response.ok) throw new Error(reply.error?.message || "Сервис разбора пожеланий недоступен.");
-      if (!controller.signal.aborted) setWishes(reply);
+      if (!controller.signal.aborted) setPreview({ wishes: reply, base });
     } catch (error) {
       if (!controller.signal.aborted) setMessage(error instanceof Error && !(error instanceof SyntaxError || error instanceof TypeError)
         ? error.message : "Не удалось получить ответ. Попробуйте ещё раз или заполните форму вручную.");
@@ -37,7 +42,8 @@ export default function TripWishes({ input, onApply }: { input: TripInput; onApp
     }
   }
 
-  const proposed = wishes ? applyTripWishes(input, wishes) : null;
+  const wishes = preview?.wishes;
+  const proposed = preview ? applyTripWishes(preview.base, preview.wishes) : null;
   const tooMany = proposed && mandatoryCities(proposed).length > 5;
   const placeWishes = wishes ? wishes.placeWishes ?? [] : input.journey?.placeWishes ?? [];
   const fields = wishes && proposed ? [
@@ -49,16 +55,14 @@ export default function TripWishes({ input, onApply }: { input: TripInput; onApp
     wishes.required && ["Добавить города", wishes.required.map(id => cities[id].name).join(", ")],
   ].filter((row): row is string[] => Array.isArray(row)) : [];
 
-  return <details className="simple-extra trip-wishes">
-    <summary><span>Описать поездку своими словами</span><ChevronDown /></summary>
-    <div className="simple-extra-body">
-      <label htmlFor="trip-wishes-text">Каким вы представляете путешествие?</label>
+  return <section className="trip-wishes" aria-labelledby="trip-wishes-label">
+      <label id="trip-wishes-label" htmlFor="trip-wishes-text">Опишите поездку своими словами</label>
       <textarea id="trip-wishes-text" value={text} maxLength={maxWishLength} rows={3}
         placeholder="Хочу увидеть Великую стену, мегаполис и природу. Если по пути можно посмотреть на панд, добавьте их."
         onChange={event => {
-          pending.current?.abort(); setLoading(false); setWishes(null); setMessage(""); setText(event.target.value);
+          pending.current?.abort(); setLoading(false); setPreview(null); setMessage(""); setText(event.target.value);
         }} />
-      <p>YandexGPT предложит места из каталога. Travelator свяжет подходящие города с учётом срока, бюджета и транспорта.</p>
+      <p>YandexGPT предложит места из каталога. Каждый новый разбор сбрасывает предыдущие пожелания в форме.</p>
       <button type="button" className="tv-button" disabled={!text.trim() || loading} onClick={parse}>
         {loading ? "Разбираем пожелания…" : "Разобрать пожелания"}
       </button>
@@ -86,10 +90,9 @@ export default function TripWishes({ input, onApply }: { input: TripInput; onApp
           {(fields.length > 0 || placeWishes.length > 0) && <button type="button" className="tv-button tv-primary" disabled={Boolean(tooMany)}
             onClick={() => {
               if (!proposed || tooMany) return;
-              onApply(proposed); setWishes(null); setMessage("Пожелания внесены в форму. Можно подбирать маршрут.");
+              onApply(proposed); setPreview(null); setMessage("Пожелания внесены в форму. Можно подбирать маршрут.");
             }}>Применить к форме</button>}
         </>}
       </div>
-    </div>
-  </details>;
+  </section>;
 }

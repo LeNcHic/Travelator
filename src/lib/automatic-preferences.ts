@@ -6,6 +6,9 @@ import { interests, mandatoryCities, placesFor, toJourneyInput } from "./journey
 import { isAutomaticTrip } from "./trip-timing";
 import { placeInterest } from "./attraction-interest";
 import { requiredPlaceWishes } from "./wish-places";
+import { defaultInput } from "./planner";
+
+export const newTripInput = () => automaticPreferences({ ...defaultInput(), days: 10 });
 
 /** Interests are minimum coverage, not user-entered quotas. The allocator chooses the remaining days. */
 export function automaticPreferences(input: TripInput, patch: Partial<Pick<TripInput, "days" | "interests" | "pace" | "required">> = {}): TripInput {
