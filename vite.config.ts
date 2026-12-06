@@ -9,5 +9,5 @@ export default defineConfig(({ mode }) => {
     configureServer(server) { server.middlewares.use(createHotelApi(env)); },
     configurePreviewServer(server) { server.middlewares.use(createHotelApi(env)); },
   };
-  return { plugins: [hotelApi] };
+  return { base: "./", plugins: [hotelApi] };
 });

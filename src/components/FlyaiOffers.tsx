@@ -32,7 +32,7 @@ export default function FlyaiOffers({ query, onSelectHotel, routeTotal, selected
     controller.current = active;
     setLoading(true); setError(""); setResult(null);
     try {
-      const response = await fetch("/api/flyai/search", {
+      const response = await fetch("api/flyai/search", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: queryKey,
         signal: AbortSignal.any([active.signal, AbortSignal.timeout(40000)]),
       });

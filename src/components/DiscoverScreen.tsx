@@ -22,7 +22,7 @@ export default function DiscoverScreen({ selected, onToggleCity, onStart, onIdea
   const visible = filter === "all" && !query.trim() && !showAll ? matches.slice(0, 6) : matches;
   return <div className={`discover-screen ${selected.length ? "has-selection" : ""}`}>
     <section className="discover-hero" aria-labelledby="discover-heading">
-      <img className="discover-hero-image" src="/images/china/hero.jpg" alt="Река Ли среди карстовых гор в районе Гуйлиня" fetchPriority="high" />
+      <img className="discover-hero-image" src="images/china/hero.jpg" alt="Река Ли среди карстовых гор в районе Гуйлиня" fetchPriority="high" />
       <div className="discover-hero-shade" />
       <div className="discover-hero-content"><span className="discover-kicker"><span />НАЧНИТЕ С ОТКРЫТИЯ</span>
         <h1 id="discover-heading">Один Китай.<br /><em>Тысячи впечатлений.</em></h1>

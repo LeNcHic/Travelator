@@ -13,7 +13,7 @@ export function validWeatherResult(value: unknown, query: WeatherQuery): value i
     && Array.isArray(result.warnings) && result.warnings.every(w => typeof w === "string") && Number.isFinite(Date.parse(result.updatedAt));
 }
 export async function searchWeather(query: WeatherQuery, signal: AbortSignal): Promise<WeatherResult> {
-  const response = await fetch("/api/weather/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(query), signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]) });
+  const response = await fetch("api/weather/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(query), signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]) });
   const result = await response.json().catch(() => null);
   if (!response.ok) throw new Error(result?.error?.message || "Погодный сервис сейчас недоступен.");
   if (!validWeatherResult(result,query)) throw new Error("Погода вернулась с неполными данными. Маршрут остаётся предварительным.");

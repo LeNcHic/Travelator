@@ -26,7 +26,7 @@ export function validateLiveResult(result: LiveRouteResult, input: TripInput): b
 
 export async function searchLiveRoutes(input: TripInput, signal: AbortSignal,
   onProgress: (progress: LiveRouteProgress) => void): Promise<LiveRouteResult> {
-  const response = await fetch("/api/routes/search", { method: "POST", headers: { "Content-Type": "application/json" },
+  const response = await fetch("api/routes/search", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input), signal: AbortSignal.any([signal, AbortSignal.timeout(240000)]) });
   if (!response.ok) {
     const body = await response.json().catch(() => null);

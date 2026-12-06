@@ -20,7 +20,7 @@ export default function FlightOffers({ query, selected, preview, onSelect, onDat
     setLoading(true); setError(""); setErrorCode("");
     setResponse(previous => previous?.offers.length ? previous : null);
     try {
-      const res = await fetch("/api/flights/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: key, signal: AbortSignal.any([active.signal, AbortSignal.timeout(40000)]) });
+      const res = await fetch("api/flights/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: key, signal: AbortSignal.any([active.signal, AbortSignal.timeout(40000)]) });
       const data = await res.json().catch(() => null);
       if (!res.ok) { if (!active.signal.aborted) setErrorCode(typeof data?.error?.code === "string" ? data.error.code : ""); throw new Error(data?.error?.message || "Поиск авиабилетов не ответил."); }
       if (data?.source !== "flyai" || JSON.stringify(data.query) !== key || !Array.isArray(data.offers)

@@ -27,7 +27,7 @@ class RouteSearchStreamTest(unittest.IsolatedAsyncioTestCase):
             return {"type": "http.request", "body": b"{}", "more_body": False}
 
         request = Request({"type": "http", "scheme": "https", "method": "POST",
-                           "path": "/api/routes/search", "query_string": b"",
+                           "path": "/travelator/api/routes/search", "query_string": b"",
                            "headers": [(b"host", b"trip.streamlit.app"), (b"origin", b"https://trip.streamlit.app")]}, receive)
         async with httpx.AsyncClient(base_url="http://travelator", transport=httpx.MockTransport(backend)) as client:
             response = await forward(request, client)

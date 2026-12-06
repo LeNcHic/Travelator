@@ -21,6 +21,6 @@ async function request<T>(path: string, signal: AbortSignal, body?: unknown): Pr
   return data as T;
 }
 export const getHotelProviders = (signal: AbortSignal) =>
-  request<{ providers: HotelProviderStatus[] }>("/api/hotels/providers", signal);
+  request<{ providers: HotelProviderStatus[] }>("api/hotels/providers", signal);
 export const searchHotels = (query: HotelSearchRequest, signal: AbortSignal) =>
-  request<HotelSearchResult>("/api/hotels/search", signal, query);
+  request<HotelSearchResult>("api/hotels/search", signal, query);

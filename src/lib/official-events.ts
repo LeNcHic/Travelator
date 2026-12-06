@@ -1,6 +1,6 @@
 import { validVerifiedEvent, type EventQuery, type OfficialEventResult } from "../../shared/events";
 export async function searchOfficialEvents(query: EventQuery, signal: AbortSignal): Promise<OfficialEventResult> {
-  const response = await fetch("/api/events/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(query), signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
+  const response = await fetch("api/events/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(query), signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
   const result = await response.json().catch(() => null);
   if (!response.ok) throw new Error(result?.error?.message || "Не удалось проверить официальную афишу.");
   if (result?.source !== "official_sites" || JSON.stringify(result.query) !== JSON.stringify(query)

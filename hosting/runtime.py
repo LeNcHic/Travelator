@@ -78,7 +78,7 @@ async def lifespan(_app):
 
 async def forward(request: Request, client: httpx.AsyncClient):
     # The original Host and Origin keep the Node API's same-origin check intact.
-    path = "/" if request.url.path == "/travelator/" else request.url.path
+    path = request.url.path.removeprefix("/travelator")
     headers = {key: request.headers[key] for key in
                ("host", "origin", "content-type", "if-none-match", "if-modified-since", "range")
                if key in request.headers}

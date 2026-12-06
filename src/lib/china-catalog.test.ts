@@ -25,8 +25,8 @@ test("all forty bases have consistent places, demo hotels, attributed photos or 
   for (const city of cityIds) {
     assert.ok(attractionsIn(city).length >= 3);
     assert.equal(hotelsIn(city).length, 3);
-    assert.ok(existsSync(new URL(`../../public${destinationImages[city]}`, import.meta.url)));
-    assert.ok(credits.some((credit: { path: string }) => credit.path === destinationImages[city]));
+    assert.ok(existsSync(new URL(`../../public/${destinationImages[city]}`, import.meta.url)));
+    assert.ok(credits.some((credit: { path: string }) => credit.path === `/${destinationImages[city]}`));
     assert.ok(chinaKnowledge[city].sources.every(source => source.url.startsWith("https://")));
   }
 });

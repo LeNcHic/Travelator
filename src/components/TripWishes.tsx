@@ -23,7 +23,7 @@ export default function TripWishes({ input, onApply }: { input: TripInput; onApp
     pending.current = controller;
     setLoading(true); setWishes(null); setMessage("");
     try {
-      const response = await fetch("/api/trip/wishes", { method: "POST", signal: controller.signal,
+      const response = await fetch("api/trip/wishes", { method: "POST", signal: controller.signal,
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
       const reply = await response.json();
       if (!response.ok) throw new Error(reply.error?.message || "Сервис разбора пожеланий недоступен.");

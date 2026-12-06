@@ -18,11 +18,11 @@ export function toggleRequiredDestination(input: TripInput, city: CityId): TripI
 }
 
 export const destinationImages: Record<CityId, string> = {
-  ...Object.fromEntries(destinationSeeds.map(base => [base.id, "/images/china/destination-placeholder.svg"])) as Record<typeof destinationSeeds[number]["id"], string>,
-  sha: "/images/china/shanghai.jpg", bei: "/images/china/beijing.jpg", zjj: "/images/china/nature.jpg",
-  qin: "/images/china/qingdao.jpg", xmn: "/images/china/xiamen.jpg", bha: "/images/china/beihai.jpg",
-  che: "/images/china/chengdu.jpg", xan: "/images/china/xian.jpg", hua: "/images/china/huangshan.jpg",
-  gui: "/images/china/hero.jpg", san: "/images/china/sanya.jpg", han: "/images/china/hangzhou.jpg",
+  ...Object.fromEntries(destinationSeeds.map(base => [base.id, "images/china/destination-placeholder.svg"])) as Record<typeof destinationSeeds[number]["id"], string>,
+  sha: "images/china/shanghai.jpg", bei: "images/china/beijing.jpg", zjj: "images/china/nature.jpg",
+  qin: "images/china/qingdao.jpg", xmn: "images/china/xiamen.jpg", bha: "images/china/beihai.jpg",
+  che: "images/china/chengdu.jpg", xan: "images/china/xian.jpg", hua: "images/china/huangshan.jpg",
+  gui: "images/china/hero.jpg", san: "images/china/sanya.jpg", han: "images/china/hangzhou.jpg",
 };
 export const destinationNotes: Record<CityId, { title: string; line: string; highlight: string; stay: string }> = {
   ...Object.fromEntries(destinationSeeds.map(base => [base.id, { title: base.name, line: base.season, highlight: base.region, stay: `${base.stay[0]}–${base.stay[1]} дней` }])) as Record<typeof destinationSeeds[number]["id"], { title: string; line: string; highlight: string; stay: string }>,

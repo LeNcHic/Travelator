@@ -19,7 +19,7 @@ export default function RailgoOffers({ query, selectedKey, preview, onSelect }: 
     const active = new AbortController(); controller.current = active;
     setLoading(true); setResult(null); setError("");
     try {
-      const response = await fetch("/api/railgo/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: key,
+      const response = await fetch("api/railgo/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: key,
         signal: AbortSignal.any([active.signal, AbortSignal.timeout(20000)]) });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error?.message || "Не удалось проверить расписание RailGo.");
