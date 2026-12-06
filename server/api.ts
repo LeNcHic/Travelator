@@ -1,4 +1,6 @@
 import { createWishParser } from "./trip-wishes.ts";
+import { createStopExplainer } from "./stop-explanation.ts";
+import { createYandexCompletion } from "./yandex-gpt.ts";
 import { generateRoutes } from "../src/lib/planner.ts";
 import { createOfficialEventSearch } from "./events.ts";
 import { createWeatherSearch } from "./weather.ts";
@@ -14,7 +16,7 @@ import { createRailgoSearch } from "./railgo.ts";
 import { createRailgoRouteSearch, validateRailgoTrip } from "./railgo-routes.ts";
 
 const LIMIT = 4096;
-const postRoutes = new Set(["/api/trip/wishes", "/api/weather/search", "/api/hotels/search", "/api/flyai/search", "/api/flyai/routes", "/api/railgo/search", "/api/flights/search", "/api/events/search", "/api/routes/search"]);
+const postRoutes = new Set(["/api/trip/wishes", "/api/trip/stop-explanation", "/api/weather/search", "/api/hotels/search", "/api/flyai/search", "/api/flyai/routes", "/api/railgo/search", "/api/flights/search", "/api/events/search", "/api/routes/search"]);
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
   if (!req.headers["content-type"]?.startsWith("application/json")) {
@@ -42,13 +44,18 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 }
 
 export function createHotelApi(env: Record<string, string | undefined> = {}) {
-  const parseWishes = createWishParser(env);
+  const complete = createYandexCompletion(env);
+  const cancellableSearch = {
+    "/api/trip/wishes": createWishParser(complete),
+    "/api/trip/stop-explanation": createStopExplainer(complete),
+    "/api/weather/search": createWeatherSearch(),
+  };
   const providers = createHotelProviders(env);
   const flyaiSearch = createFlyaiSearch(undefined, undefined, env.FLYAI_API_KEY);
   const liveRoutes = createLiveRouteSearch(flyaiSearch);
   const railgoSearch = createRailgoSearch();
   const eventSearch = createOfficialEventSearch();
-  const weatherSearch = createWeatherSearch();
+  const weatherSearch = cancellableSearch["/api/weather/search"];
   const flightSearch = createFlightSearch(undefined, undefined, env.FLYAI_API_KEY);
   const railgoRoutes = createRailgoRouteSearch(flyaiSearch, railgoSearch, undefined, undefined, flightSearch);
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
@@ -68,12 +75,12 @@ export function createHotelApi(env: Record<string, string | undefined> = {}) {
           throw new HotelApiError(403, "ORIGIN_DENIED", "Запрос разрешён только из приложения.");
         }
         const body = await readJson(req);
-        if (path === "/api/weather/search" || path === "/api/trip/wishes") {
+        if (Object.hasOwn(cancellableSearch, path)) {
           const controller = new AbortController(), disconnect = () => controller.abort();
           res.once("close", disconnect);
           try {
             if (res.destroyed) return;
-            const search = path === "/api/trip/wishes" ? parseWishes : weatherSearch;
+            const search = cancellableSearch[path as keyof typeof cancellableSearch];
             const result = await search(body, controller.signal);
             if (!res.destroyed) send(200, result);
           } finally { res.off("close", disconnect); }

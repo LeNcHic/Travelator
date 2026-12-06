@@ -22,15 +22,34 @@ import type { RouteRecovery } from "../lib/route-recovery";
 import RouteRecoveryOptions from "./RouteRecoveryOptions";
 import { attractionById } from "../data/attractions";
 import { wishCoverage } from "../lib/wish-places";
+import { loadStopExplanation, stopExplanationInput } from "../lib/stop-explanation";
+
+function StopNarrative({ reason, query }: { reason: ReturnType<typeof stopReason>; query: string }) {
+  const [result, setResult] = useState<{ explanation?: string }>();
+  useEffect(() => {
+    let current = true;
+    loadStopExplanation(query).then(
+      explanation => { if (current) setResult({ explanation }); },
+      () => { if (current) setResult({}); },
+    );
+    return () => { current = false; };
+  }, [query]);
+  return <div aria-live="polite">
+    {!result && <p className="trip-advice-note">YandexGPT готовит пояснение…</p>}
+    {result && !result.explanation && <p className="trip-advice-note">Пояснение YandexGPT недоступно. Ниже пояснение Travelator.</p>}
+    <StopAdvice reason={reason} compact explanation={result?.explanation} />
+  </div>;
+}
 
 function StopExplanation({ plan, input, city, date, endDate, days }: {
   plan: RoutePlan; input: TripInput; city: CityId; date: string; endDate: string; days: number;
 }) {
   const [open, setOpen] = useState(false);
   const reason = useMemo(() => open ? stopReason(plan, input, city) : null, [open, plan, input, city]);
+  const query = useMemo(() => open ? JSON.stringify(stopExplanationInput(plan, input, city)) : "", [open, plan, input, city]);
   return <details className="route-stop-reason" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Почему здесь {daysText(days)}?</summary>
-    {reason && <><StopAdvice reason={reason} compact />{hasExactDates(input) && <WeatherStay city={city} start={date} end={endDate} />}</>}
+    {reason && <><StopNarrative key={query} query={query} reason={reason} />{hasExactDates(input) && <WeatherStay city={city} start={date} end={endDate} />}</>}
   </details>;
 }
 

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createWishParser } from "./trip-wishes";
+import { createWishParser as wishParser } from "./trip-wishes";
+import { createYandexCompletion } from "./yandex-gpt";
 import { applyTripWishes, automaticPreferences } from "../src/lib/automatic-preferences";
 import { defaultInput, generateRoutes, totals } from "../src/lib/planner";
 import { assignVisit } from "../src/lib/city-planner";
@@ -9,6 +10,7 @@ import { wishCoverage } from "../src/lib/wish-places";
 import { tripKey } from "../shared/trip-key";
 
 const settings = { YANDEX_GPT_API_KEY: "test-only", YANDEX_FOLDER_ID: "test-folder" };
+const createWishParser = (env: Record<string, string>, request: typeof fetch) => wishParser(createYandexCompletion(env, request));
 const signal = new AbortController().signal;
 const requestBody = { text: "На неделю в Санью, море и отдых без спешки. На жильё и транспорт 6000 юаней." };
 const alternative = (text: string, status = "ALTERNATIVE_STATUS_FINAL") =>

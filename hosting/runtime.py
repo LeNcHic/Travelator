@@ -109,6 +109,6 @@ async def forward(request: Request, client: httpx.AsyncClient):
         response_headers["content-encoding"] = "identity"
     # Community Cloud replaces upstream 5xx bodies. Preserve dependency errors for the form.
     status = result.status_code
-    if path == "/api/trip/wishes" and status in (502, 503, 504):
+    if path in ("/api/trip/wishes", "/api/trip/stop-explanation") and status in (502, 503, 504):
         status = 424
     return StreamingResponse(chunks(), status_code=status, headers=response_headers)
