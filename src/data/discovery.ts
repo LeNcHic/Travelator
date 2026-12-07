@@ -74,8 +74,12 @@ export function inputForIdea(input: TripInput, idea: TripIdea): TripInput {
 export function rebalancePreferences(input: TripInput, selected: Interest[], days = input.days, minStops = input.journey!.minStops, maxStops = input.journey!.maxStops): TripInput {
   const base = toJourneyInput(input), old = base.journey!;
   const mandatory = mandatoryCities(base), month = Number(base.startDate.slice(5, 7));
-  const eligible = Math.max(1, Object.values(cities).filter(city => mandatory.includes(city.id) || (city.experiences ?? [city.interest]).some(kind => selected.includes(kind))
-    && !(city.interest === "sea" && selected.includes("sea") && chinaKnowledge[city.id].coastalMonths && !chinaKnowledge[city.id].coastalMonths!.includes(month))).length);
+  const eligible = Math.max(1, Object.values(cities).filter(city => {
+    if (mandatory.includes(city.id)) return true;
+    const seaOutOfSeason = chinaKnowledge[city.id].coastalMonths?.includes(month) === false;
+    if (seaOutOfSeason && city.interest === "sea" && selected.includes("sea")) return false;
+    return (city.experiences ?? [city.interest]).some(kind => selected.includes(kind) && (kind !== "sea" || !seaOutOfSeason));
+  }).length);
   minStops = Math.max(1, Math.min(minStops, eligible));
   maxStops = Math.max(minStops, Math.min(maxStops, eligible));
   const distribution: Record<Interest, number> = { city: 0, nature: 0, sea: 0 };

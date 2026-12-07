@@ -9,10 +9,11 @@ export function AdvicePanel({ title, compact = false, children }: { title: strin
   </div>;
 }
 
-export default function StopAdvice({ reason, compact = false }: { reason: ReturnType<typeof stopReason>; compact?: boolean }) {
-  return <AdvicePanel title="Почему эта остановка" compact={compact}>
-    <p>{reason.why}</p>
-    <p>{reason.daysReason} {reason.connection}</p>
+export default function StopAdvice({ reason, compact = false, explanation }: {
+  reason: ReturnType<typeof stopReason>; compact?: boolean; explanation?: string;
+}) {
+  return <AdvicePanel title={explanation ? "Пояснение YandexGPT" : "Почему эта остановка"} compact={compact}>
+    {explanation ? <p>{explanation}</p> : <><p>{reason.why}</p><p>{reason.daysReason} {reason.connection}</p></>}
     {reason.caveat && <p className="trip-advice-note">{reason.caveat}</p>}
     <details className="trip-advice-programme"><summary>Программа и совет по планированию</summary>
       <p>{reason.load}</p>

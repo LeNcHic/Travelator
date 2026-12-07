@@ -10,6 +10,7 @@ import { chinaKnowledge } from "../data/china-knowledge";
 import { distributeExperienceDays } from "./stay-allocation";
 import { buildRouteGraph, weightedCityPaths } from "./route-graph";
 import { availableTripDays, hasExactDates, internationalDays, tripDayOffset, isAutomaticTrip } from "./trip-timing";
+import { citiesForWish, requiredPlaceWishes, validPlaceWishes } from "./wish-places";
 
 export const interestNames: Record<Interest, string> = { city: "Города и культура", nature: "Природа", sea: "Море" };
 export const interests: Interest[] = ["city", "nature", "sea"];
@@ -47,6 +48,7 @@ export function validJourney(value: unknown): value is JourneyPreferences {
     && interests.every(key => Number.isInteger(distribution[key]) && Number(distribution[key]) >= 0 && Number(distribution[key]) <= 14)
     && Number.isInteger(value.minStops) && Number.isInteger(value.maxStops)
     && Number(value.minStops) >= 1 && Number(value.maxStops) <= 5 && Number(value.minStops) <= Number(value.maxStops)
+    && (value.placeWishes === undefined || validPlaceWishes(value.placeWishes))
     && Array.isArray(value.requiredPlaces) && value.requiredPlaces.length <= requiredPlaces.length
     && new Set(value.requiredPlaces).size === value.requiredPlaces.length
     && value.requiredPlaces.every(id => requiredPlaces.some(place => place.id === id));
@@ -132,23 +134,38 @@ export function journeySequences(input: TripInput): CityId[][] {
   const preference = input.journey;
   if (!preference || !validJourney(preference)) return [];
   const mandatory = mandatoryCities(input), month = Number(input.startDate.slice(5, 7));
-  const eligible = publishedBaseIds.filter(city => baseCatalog[city].country === (input.country ?? "CN") && (mandatory.includes(city) || supports[city].some(key => preference.daysByInterest[key] > 0)
-    && !(hasExactDates(input) && cities[city].interest === "sea" && preference.daysByInterest.sea > 0 && chinaKnowledge[city].coastalMonths && !chinaKnowledge[city].coastalMonths!.includes(month))));
+  const wishGroups = requiredPlaceWishes(input).map(citiesForWish);
+  const anchors = [...new Set([...mandatory, ...wishGroups.flat()])]
+    .filter(city => baseCatalog[city].country === (input.country ?? "CN"));
+  const search = (candidates: CityId[]) => weightedCityPaths(buildRouteGraph(input, candidates), input, mandatory, wishGroups)
+    .filter(ids => experienceAllocation(ids, input, availableTripDays(input)));
+  if (wishGroups.length) {
+    const focused = search(anchors);
+    if (focused.length) return focused;
+  }
+  const exactDates = hasExactDates(input);
+  const eligible = publishedBaseIds.filter(city => {
+    if (baseCatalog[city].country !== (input.country ?? "CN")) return false;
+    if (mandatory.includes(city)) return true;
+    const seaOutOfSeason = exactDates && chinaKnowledge[city].coastalMonths?.includes(month) === false;
+    if (seaOutOfSeason && cities[city].interest === "sea" && preference.daysByInterest.sea > 0) return false;
+    return supports[city].some(kind => preference.daysByInterest[kind] > 0 && (kind !== "sea" || !seaOutOfSeason));
+  });
   // Small connected catalogues keep exhaustive behaviour; larger ones keep interests and regional variety.
-  const shortlisted = new Set<CityId>(mandatory);
+  // Other bases can cover an interest or connect the requested places without dropping a wish.
+  const shortlisted = new Set<CityId>(anchors);
   if (eligible.length <= algorithmSettings.search.basePool) eligible.forEach(city => shortlisted.add(city));
   else {
     for (const kind of interests.filter(kind => preference.daysByInterest[kind] > 0)) {
       const ranked = eligible.filter(city => supports[city].includes(kind)).sort((a,b) => destinationScores[b].experiences[kind] - destinationScores[a].experiences[kind] || a.localeCompare(b));
       ranked.slice(0, 5).forEach(city => shortlisted.add(city));
       // Preserve nearby alternatives around required bases, rather than only globally famous cities.
-      if (mandatory.length) ranked.sort((a,b) => proximity(a) - proximity(b)).slice(0, 3).forEach(city => shortlisted.add(city));
+      if (anchors.length) ranked.sort((a,b) => proximity(a) - proximity(b)).slice(0, 3).forEach(city => shortlisted.add(city));
     }
     for (const city of eligible) { if (shortlisted.size >= algorithmSettings.search.basePool) break; shortlisted.add(city); }
   }
-  function proximity(id: CityId) { return Math.min(...mandatory.map(base => (cities[id].point[0] - cities[base].point[0]) ** 2 + (cities[id].point[1] - cities[base].point[1]) ** 2)); }
-  return weightedCityPaths(buildRouteGraph(input, [...shortlisted]), input, mandatory)
-    .filter(ids => experienceAllocation(ids, input, availableTripDays(input)));
+  function proximity(id: CityId) { return Math.min(...anchors.map(base => (cities[id].point[0] - cities[base].point[0]) ** 2 + (cities[id].point[1] - cities[base].point[1]) ** 2)); }
+  return search([...shortlisted]);
 }
 
 export function journeyErrors(input: TripInput): string[] {
@@ -160,6 +177,11 @@ export function journeyErrors(input: TripInput): string[] {
   if (minimum > input.days) errors.push(isAutomaticTrip(input) ? `Для обязательных мест нужно минимум ${minimum} дней. Увеличьте срок или уберите часть мест.` : `Для выбранного распределения нужно минимум ${minimum} дней: ${total} в Китае и 2 на международные перелёты. Внутренние переезды входят в дни остановок. Увеличьте отпуск или сократите число дней в пожеланиях.`);
   if (mandatoryCities(input).length > input.journey.maxStops) errors.push("Обязательных городов больше выбранного максимума. Увеличьте число городов или уберите обязательное место.");
   for (const place of placesFor(input)) if (input.journey.daysByInterest[place.interest] < place.minDays) errors.push(`Для «${place.name}» добавьте хотя бы ${place.minDays} дн. в категории «${interestNames[place.interest]}».`);
-  if (!errors.length && !journeySequences(input).length) errors.push("Для такого сочетания транспорта, числа остановок и дней отдыха не удалось связать подходящие города. Измените одно из этих условий.");
+  if (!errors.length && !journeySequences(input).length) {
+    const wishes = requiredPlaceWishes(input);
+    errors.push(wishes.length
+      ? `Не нашлось маршрута, который включает «${wishes.map(wish => wish.label).join("», «")}» и учитывает остальные условия. Измените транспорт, срок или пожелания.`
+      : "Для такого сочетания транспорта, числа остановок и дней отдыха не удалось связать подходящие города. Измените одно из этих условий.");
+  }
   return errors;
 }

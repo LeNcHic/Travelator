@@ -22,7 +22,7 @@ const interests = [
 const paces = [{ id: "slow", label: "Спокойный", hint: "Больше времени на месте" }, { id: "balanced", label: "Умеренный", hint: "Впечатления и отдых" }, { id: "active", label: "Насыщенный", hint: "Больше разных мест" }] as const;
 
 export default function CreateScreen({ input, onChange, errors, onSubmit, onRecover, home = false, onContinue }: {
-  input: TripInput; onChange: (input: TripInput) => void; errors: string[]; onSubmit: (input: TripInput) => void;
+  input: TripInput; onChange: (input: TripInput, resetPlan?: boolean) => void; errors: string[]; onSubmit: (input: TripInput) => void;
   routeSource: "demo" | "flyai"; onRouteSource: (source: "demo" | "flyai") => void;
   onRecover?: (change: RouteRecovery) => void; home?: boolean; onContinue?: () => void;
 }) {
@@ -46,7 +46,9 @@ export default function CreateScreen({ input, onChange, errors, onSubmit, onReco
     <header className="simple-trip-heading"><p className="simple-eyebrow">ВАШИ ПОЖЕЛАНИЯ — ГОТОВЫЙ МАРШРУТ</p><h1>{home ? "Спланируйте путешествие под себя" : "Что учесть в вашей поездке?"}</h1><p>Выберите срок, интересы и комфортный темп. Города и дни подберём сами.</p></header>
     {onContinue && <div className="simple-resume"><span>У вас есть начатый план.</span><button onClick={onContinue}>Вернуться к поездке <ArrowRight /></button></div>}
     <form noValidate onSubmit={event => { event.preventDefault(); if (!invalid) onSubmit(trip); }}>
-      <TripWishes input={trip} onApply={next => { onChange(next); setCustomDays(![7, 10, 14, 21].includes(next.days)); }} />
+      <TripWishes input={trip} onReset={next => {
+        onChange(next, true); setCustomDays(false); setQuery(""); setShowDates(false);
+      }} onApply={next => { onChange(next); setCustomDays(![7, 10, 14, 21].includes(next.days)); }} />
       <div className="simple-trip-basics"><div className="simple-field"><label htmlFor="trip-country">Куда хотите поехать?</label><select id="trip-country" value={trip.country ?? "CN"} onChange={event => {
           const country = event.target.value, bases = publishedBaseIds.filter(id => baseCatalog[id].country === country);
           if (bases.length) onChange(automaticPreferences({ ...trip, country, start: bases[0], end: bases.at(-1)!, required: [], journey: { ...trip.journey!, requiredPlaces: [] } }));

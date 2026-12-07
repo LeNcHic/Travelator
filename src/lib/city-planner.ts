@@ -3,6 +3,7 @@ import type { Attraction, CityId, RoutePlan, TripInput } from "../types";
 import { experienceAllocation, placesFor } from "./journey";
 import { placeInterest } from "./attraction-interest";
 import { schedule } from "./planner";
+import { wishCoverage } from "./wish-places";
 
 export const dayCapacity = (pace: TripInput["pace"]) =>
   ({ slow: 240, balanced: 360, active: 480 })[pace];
@@ -18,6 +19,57 @@ export function cityDayCapacity(plan: RoutePlan, input: TripInput, index: number
 export function attractionInterest(place: Attraction) {
   return placeInterest(place);
 }
+
+/** Reserve the visits that satisfy the requested experiences before filling the day plan. */
+export function wishVisitSeeds(plan: RoutePlan, input: TripInput): RoutePlan["visits"] | null {
+  const wishes = input.journey?.placeWishes;
+  if (!wishes?.length) return undefined;
+  const allocation = experienceAllocation(plan.cities, input, plan.days.reduce((a, b) => a + b, 0), plan.days);
+  if (!allocation) return null;
+  const visits: NonNullable<RoutePlan["visits"]> = {};
+  const slots = schedule(plan, input).flatMap((row, index) => {
+    const days = visits[row.city] = Array.from({ length: plan.days[index] }, () => [] as string[]);
+    return days.map((ids, day) => ({ ids, city: row.city, interest: allocation[row.city]?.[day],
+      available: (day === 0 ? row.arrival?.availableMinutes : undefined) ?? Infinity }));
+  });
+  const cap = dayCapacity(input.pace);
+  for (const place of placesFor(input)) {
+    const slot = slots.filter(day => day.city === place.city && day.interest === place.interest)
+      .sort((a, b) => Math.min(cap, b.available) - dayMinutes(b.ids) - (Math.min(cap, a.available) - dayMinutes(a.ids)))[0];
+    slot?.ids.push(place.id);
+  }
+  const placed = (ids: string[]) => slots.some(slot => slot.ids.some(id => ids.includes(id)));
+  const options = (ids: string[], optional: boolean) => ids.flatMap(id => {
+    const place = attractionById(id)!;
+    return slots.filter(slot => slot.city === place.city && dayMinutes([...slot.ids, id]) <=
+      Math.min(slot.available, !optional && !slot.ids.length ? Math.max(cap, place.minutes) : cap))
+      .map(slot => ({ slot, id, affinity: Number(slot.interest === placeInterest(place)) }));
+  }).sort((a, b) => b.affinity - a.affinity || dayMinutes(a.slot.ids) - dayMinutes(b.slot.ids));
+  const required = wishes.filter(wish => !wish.optional)
+    .map(wish => ({ wish, size: options(wish.placeIds, false).length }))
+    .sort((a, b) => a.size - b.size).map(({ wish }) => wish);
+  let attempts = 0;
+  function reserve(index: number): boolean {
+    if (index === required.length) return true;
+    if (++attempts > 2000) return false;
+    const { placeIds } = required[index];
+    if (placed(placeIds)) return reserve(index + 1);
+    for (const { slot, id } of options(placeIds, false)) {
+      slot.ids.push(id);
+      if (reserve(index + 1)) return true;
+      slot.ids.pop();
+    }
+    return false;
+  }
+  if (!reserve(0)) return null;
+  for (const wish of wishes.filter(item => item.optional)) {
+    if (placed(wish.placeIds)) continue;
+    const choice = options(wish.placeIds, true)[0];
+    choice?.slot.ids.push(choice.id);
+  }
+  return visits;
+}
+
 const distance = (a: Attraction, b: Attraction) =>
   ((a.point[0] - b.point[0]) * Math.cos((a.point[1] * Math.PI) / 180)) ** 2 +
   (a.point[1] - b.point[1]) ** 2;
@@ -61,6 +113,7 @@ export function cityDays(
   plan: RoutePlan,
   input: TripInput,
   city: CityId,
+  seeds = plan.visits ? undefined : wishVisitSeeds(plan, input),
 ): string[][] {
   const index = plan.cities.indexOf(city);
   if (index < 0) return [];
@@ -70,10 +123,11 @@ export function cityDays(
   const capacities = Array.from({ length: count }, (_, day) => cityDayCapacity(plan, input, index, day));
   let source = stored ?? distributeVisits(city, count, input.pace, capacities);
   if (!stored && kinds) {
-    source = Array.from({ length: count }, () => [] as string[]);
+    source = seeds?.[city]?.map(ids => [...ids]) ?? Array.from({ length: count }, () => [] as string[]);
     const required: string[] = placesFor(input, city).map(place => place.id);
     const options = [...attractionsIn(city)].sort((a, b) => Number(required.includes(b.id)) - Number(required.includes(a.id)));
     for (const place of options) {
+      if (seeds?.[city]?.some(ids => ids.includes(place.id))) continue;
       const kind = attractionInterest(place);
       const eligible = source.map((ids, day) => ({ ids, day })).filter(item => kinds[item.day] === kind
         && (required.includes(place.id) || dayMinutes([...item.ids, place.id]) <= capacities[item.day]))
@@ -109,10 +163,14 @@ export function reconcileCityPlans(
   previous?: RoutePlan["visits"],
 ): RoutePlan {
   const source = { ...plan, visits: plan.visits ?? previous };
+  if (source.visits && wishCoverage({ ...source,
+    visits: Object.fromEntries(plan.cities.map(city => [city, source.visits?.[city]])),
+  }, input).some(match => !match.wish.optional && !match.place)) source.visits = undefined;
+  const seeds = source.visits ? undefined : wishVisitSeeds(source, input);
   return {
     ...plan,
     visits: Object.fromEntries(
-      plan.cities.map((city) => [city, cityDays(source, input, city)]),
+      plan.cities.map((city) => [city, cityDays(source, input, city, seeds)]),
     ),
   };
 }
@@ -135,7 +193,8 @@ export function assignVisit(
     return null;
   const next = days.map((ids) => ids.filter((current) => current !== id));
   if (target !== null) next[target].push(id);
-  return { ...plan, visits: { ...plan.visits, [city]: next } };
+  const updated = { ...plan, visits: { ...plan.visits, [city]: next } };
+  return target === null && wishCoverage(updated, input).some(match => !match.wish.optional && !match.place) ? null : updated;
 }
 
 export function reorderVisit(

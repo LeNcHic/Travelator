@@ -1,5 +1,6 @@
 import type { FlightQuote } from "../shared/flights";
 import type { FlyaiHotelQuote, TrainQuote } from "../shared/flyai";
+import type { PlaceWish } from "../shared/trip-wishes";
 
 import type { CityId } from "../shared/cities";
 export type { CityId } from "../shared/cities";
@@ -17,6 +18,7 @@ export interface JourneyPreferences {
   minStops: number;
   maxStops: number;
   requiredPlaces: string[];
+  placeWishes?: PlaceWish[];
 }
 
 export interface TripInput {

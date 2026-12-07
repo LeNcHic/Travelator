@@ -7,6 +7,7 @@ import type { AppSnapshot, RoutePlan, SavedTrip, TripInput } from "../types";
 import { experienceAllocation, mandatoryCities, placesFor, validJourney } from "./journey";
 import { availableTripDays, internationalDays, isAutomaticTrip } from "./trip-timing";
 import { countries } from "../data/destination-catalog";
+import { wishCoverage } from "./wish-places";
 
 export const DRAFT_KEY = "travelator.draft.v1";
 export const SAVED_KEY = "travelator.saved.v1";
@@ -147,6 +148,7 @@ export function isPlan(value: unknown, input: TripInput): value is RoutePlan {
     const allocation = experienceAllocation(p.cities, input, availableTripDays(input) - rows.reduce((sum, row) => sum + row.transferGap, 0), p.days);
     if (!allocation || p.days.some((days, index) => days !== allocation[p.cities[index]]?.length)) return false;
     if (p.visits && !placesFor(input).every(place => p.visits?.[place.city]?.flat().includes(place.id))) return false;
+    if (wishCoverage(p, input).some(match => !match.wish.optional && !match.place)) return false;
   }
   return (
     p.days.reduce((a, b) => a + b, 0) +

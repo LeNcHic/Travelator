@@ -1,8 +1,14 @@
 import type { TripWishes } from "../../shared/trip-wishes";
 import { cities } from "../data/catalog";
+import { attractionById } from "../data/attractions";
 import type { CityId, Interest, TripInput } from "../types";
 import { interests, mandatoryCities, placesFor, toJourneyInput } from "./journey";
 import { isAutomaticTrip } from "./trip-timing";
+import { placeInterest } from "./attraction-interest";
+import { requiredPlaceWishes } from "./wish-places";
+import { defaultInput } from "./planner";
+
+export const newTripInput = () => automaticPreferences({ ...defaultInput(), days: 10 });
 
 /** Interests are minimum coverage, not user-entered quotas. The allocator chooses the remaining days. */
 export function automaticPreferences(input: TripInput, patch: Partial<Pick<TripInput, "days" | "interests" | "pace" | "required">> = {}): TripInput {
@@ -26,7 +32,8 @@ export function automaticPreferences(input: TripInput, patch: Partial<Pick<TripI
   for (const kind of selected) daysByInterest[kind] = Math.max(1, daysByInterest[kind]);
   const bases = mandatoryCities(next).length;
   const paceDays = { slow: 6, balanced: 4, active: 3 }[next.pace];
-  const maxStops = Math.min(5, Math.max(selected.size === 3 ? 2 : 1, bases, Math.ceil((Number.isFinite(next.days) ? next.days : 10) / paceDays)));
+  const maxStops = Math.min(5, Math.max(selected.size === 3 ? 2 : 1, bases + requiredPlaceWishes(next).length,
+    Math.ceil((Number.isFinite(next.days) ? next.days : 10) / paceDays)));
   return { ...next, interests: interests.filter(kind => selected.has(kind)), seaEnd: false, seaDays: 2, cityOrder: "auto", maxTrainMinutes: 120,
     journey: { ...source.journey!, planningMode: "automatic", flexibleDates: isAutomaticTrip(source) ? Boolean(source.journey!.flexibleDates) : true,
       daysByInterest, minStops: Math.max(1, bases), maxStops } };
@@ -41,6 +48,15 @@ export function toggleAutomaticPlace(input: TripInput, id: string, city: CityId,
 }
 
 export function applyTripWishes(input: TripInput, wishes: TripWishes): TripInput {
-  const { unsupported, required = [], ...fields } = wishes;
-  return automaticPreferences({ ...input, ...fields, required: [...new Set([...input.required, ...required])] });
+  const { unsupported, required = [], placeWishes, ...fields } = wishes;
+  const base = toJourneyInput(input);
+  const inferred = new Set(placeWishes?.filter(wish => !wish.optional).flatMap(wish => {
+    const kinds = new Set(wish.placeIds.map(id => placeInterest(attractionById(id)!)));
+    return kinds.size === 1 ? [...kinds] : [];
+  }));
+  return automaticPreferences({ ...base, ...fields,
+    interests: fields.interests ?? (inferred.size ? [...inferred] : input.interests),
+    required: [...new Set([...input.required, ...required])],
+    journey: { ...base.journey!, placeWishes },
+  });
 }

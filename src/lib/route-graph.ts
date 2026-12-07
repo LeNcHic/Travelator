@@ -17,13 +17,14 @@ export function buildRouteGraph(input: TripInput, eligible: CityId[]): RouteGrap
 
 interface Path { ids: CityId[]; cost: number; minutes: number; reward: number; key: string }
 /** Bounded multi-objective beam search. Each path is simple; depth is the allowed number of sleeping bases. */
-export function weightedCityPaths(graph: RouteGraph, input: TripInput, mandatory: CityId[]): CityId[][] {
+export function weightedCityPaths(graph: RouteGraph, input: TripInput, mandatory: CityId[], wishGroups: CityId[][] = []): CityId[][] {
   const preference = input.journey;
   if (!preference) return [];
   const vertices = [...graph.keys()], results: CityId[][] = [], rewards = new Map<string, number>();
+  const covered = (ids: CityId[]) => wishGroups.filter(group => group.some(city => ids.includes(city))).length;
   const reward = (ids: CityId[]) => {
     const key = [...ids].sort().join();
-    if (!rewards.has(key)) rewards.set(key, sequenceAttractiveness(ids, input));
+    if (!rewards.has(key)) rewards.set(key, sequenceAttractiveness(ids, input) + 100 * covered(ids) / Math.max(1, wishGroups.length));
     return rewards.get(key)!;
   };
   const costOrder = (a: Path, b: Path) => a.cost - b.cost || a.minutes - b.minutes || a.key.localeCompare(b.key);
@@ -37,6 +38,7 @@ export function weightedCityPaths(graph: RouteGraph, input: TripInput, mandatory
         if (previous.ids.includes(edge.to)) continue;
         const ids = [...previous.ids, edge.to];
         if (mandatory.filter(city => !ids.includes(city)).length > preference.maxStops - depth) continue;
+        if (depth === preference.maxStops && covered(ids) < wishGroups.length) continue;
         const cost = previous.cost + edge.cost;
         next.push({ ids, cost, minutes: previous.minutes + edge.minutes, reward: reward(ids), key: ids.join() });
       }
@@ -57,7 +59,8 @@ export function weightedCityPaths(graph: RouteGraph, input: TripInput, mandatory
       for (const city of vertices) keep(next.filter(path => path.ids.at(-1) === city).sort(fitOrder).slice(0, 3));
       frontier = [...selected.values()];
     }
-    if (depth >= preference.minStops) results.push(...frontier.filter(path => mandatory.every(city => path.ids.includes(city))).map(path => path.ids));
+    if (depth >= preference.minStops) results.push(...frontier.filter(path =>
+      mandatory.every(city => path.ids.includes(city)) && covered(path.ids) === wishGroups.length).map(path => path.ids));
     if (!frontier.length) break;
   }
   return results;
